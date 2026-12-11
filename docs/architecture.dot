@@ -1,0 +1,45 @@
+digraph architecture {
+    graph [rankdir=TB, fontname="Helvetica", fontsize=13, nodesep=0.45, ranksep=0.9, pad=0.3,
+           label="All Python ⇄ PostgreSQL traffic: psycopg2 over the PostgreSQL wire protocol (TCP, localhost:5433)\lBrowser ⇄ Streamlit: HTTP (localhost:8501)\l",
+           labelloc=b, labeljust=l];
+    node  [fontname="Helvetica", fontsize=11, style="filled,rounded", shape=box, fillcolor="#ffffff", color="#5b6b7a", penwidth=1.2];
+    edge  [fontname="Helvetica", fontsize=9.5, color="#4a5560", arrowsize=0.7];
+
+    csv  [label="Kaggle CSV\nTelco Customer Churn\n(one-time import)", shape=note, fillcolor="#fff6d9", style=filled];
+    user [label="User\n(web browser)", shape=ellipse, fillcolor="#eef2f7", style=filled];
+
+    subgraph cluster_host {
+        label="Single machine (developer laptop) — not distributed"; style="rounded,dashed"; color="#8a96a3"; fontcolor="#3a4550";
+
+        subgraph cluster_python {
+            label="Python 3.12 application layer"; style="rounded,filled"; fillcolor="#eaf3ff"; color="#7aa2d6";
+            load  [label="load_data.py\ncreate schema + COPY import"];
+            train [label="train.py\nSQL query → preprocessing →\nLogistic Regression / Random Forest\n→ metrics → write-back"];
+            bench [label="benchmark.py\nrelational vs JSONB\ntimings + storage"];
+            app   [label="streamlit_app.py\nStreamlit web app\n(dashboard + new-customer form)"];
+        }
+
+        subgraph cluster_db {
+            label="Docker container: postgres:16 — database churn_db"; style="rounded,filled"; fillcolor="#eef8ee"; color="#7bb07b";
+            rel   [label="Relational tables\ncustomers · accounts · services · churn_labels\ncontract_types · payment_methods · internet_service_types", shape=cylinder, style=filled, fillcolor="#ffffff"];
+            doc   [label="Document table\ncustomers_json (JSONB)", shape=cylinder, style=filled, fillcolor="#ffffff"];
+            views [label="Feature views\nv_customer_features\nv_customer_features_json"];
+            out   [label="ML output tables\nmodel_runs (metrics + model BYTEA)\npredictions · benchmark_results", shape=cylinder, style=filled, fillcolor="#ffffff"];
+            {rank=same; doc; rel; views; out;}
+        }
+    }
+
+    csv   -> load  [label=" read file"];
+    load  -> rel   [label=" COPY → staging\n INSERT … SELECT"];
+    load  -> doc   [label=" jsonb_build_object"];
+    rel   -> views [style=dashed, arrowhead=none, constraint=false, label=" 6-table JOIN"];
+    doc   -> views [style=dashed, arrowhead=none, constraint=false, label=" JSON path\n extraction"];
+    views -> train [label=" SQL SELECT", color="#2f6db5", fontcolor="#2f6db5"];
+    views -> bench [label=" SQL SELECT", color="#2f6db5", fontcolor="#2f6db5"];
+    train -> out   [label=" INSERT metrics, model,\n predictions", color="#2e8b57", fontcolor="#2e8b57"];
+    bench -> out   [label=" INSERT\n benchmark_results", color="#2e8b57", fontcolor="#2e8b57"];
+    out   -> app   [label=" SELECT predictions,\n metrics, model", color="#2f6db5", fontcolor="#2f6db5"];
+    app   -> rel   [label=" INSERT new customer", color="#2e8b57", fontcolor="#2e8b57"];
+    app   -> out   [label=" INSERT prediction", color="#2e8b57", fontcolor="#2e8b57"];
+    user  -> app   [dir=both, label=" HTTP :8501"];
+}

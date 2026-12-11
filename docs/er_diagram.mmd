@@ -1,0 +1,94 @@
+erDiagram
+    CUSTOMERS ||--|| ACCOUNTS : "has"
+    CUSTOMERS ||--|| SERVICES : "subscribes"
+    CUSTOMERS ||--o| CHURN_LABELS : "labelled by"
+    CONTRACT_TYPES ||--o{ ACCOUNTS : "classifies"
+    PAYMENT_METHODS ||--o{ ACCOUNTS : "used by"
+    INTERNET_SERVICE_TYPES ||--o{ SERVICES : "classifies"
+    CUSTOMERS ||--o{ PREDICTIONS : "receives"
+    MODEL_RUNS ||--o{ PREDICTIONS : "produces"
+
+    CUSTOMERS {
+        varchar customer_id PK
+        varchar gender
+        boolean senior_citizen
+        boolean partner
+        boolean dependents
+        timestamptz created_at
+    }
+    ACCOUNTS {
+        varchar customer_id PK,FK
+        smallint tenure_months
+        smallint contract_type_id FK
+        smallint payment_method_id FK
+        boolean paperless_billing
+        numeric monthly_charges
+        numeric total_charges "NULL if not billed"
+    }
+    SERVICES {
+        varchar customer_id PK,FK
+        boolean phone_service
+        line_status multiple_lines
+        smallint internet_service_type_id FK
+        addon_status online_security
+        addon_status online_backup
+        addon_status device_protection
+        addon_status tech_support
+        addon_status streaming_tv
+        addon_status streaming_movies
+    }
+    CHURN_LABELS {
+        varchar customer_id PK,FK
+        boolean churned
+        timestamptz labeled_at
+    }
+    CONTRACT_TYPES {
+        smallint contract_type_id PK
+        varchar name UK
+    }
+    PAYMENT_METHODS {
+        smallint payment_method_id PK
+        varchar name UK
+    }
+    INTERNET_SERVICE_TYPES {
+        smallint internet_service_type_id PK
+        varchar name UK
+    }
+    MODEL_RUNS {
+        serial run_id PK
+        varchar model_name
+        timestamptz trained_at
+        numeric accuracy
+        numeric precision_score
+        numeric recall_score
+        numeric f1_score
+        numeric roc_auc
+        jsonb confusion_matrix
+        jsonb params
+        boolean is_active
+        bytea model_blob
+    }
+    PREDICTIONS {
+        bigserial prediction_id PK
+        int run_id FK
+        varchar customer_id FK
+        numeric churn_probability
+        boolean predicted_churn
+        varchar risk_level
+        boolean in_test_set
+        varchar source
+        timestamptz predicted_at
+    }
+    CUSTOMERS_JSON {
+        varchar customer_id PK
+        jsonb doc "nested customer document"
+    }
+    BENCHMARK_RESULTS {
+        serial benchmark_id PK
+        varchar structure
+        varchar test_name
+        varchar metric
+        numeric value
+        varchar unit
+        timestamptz measured_at
+    }
